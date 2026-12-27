@@ -1,0 +1,143 @@
+[
+  {
+    "id": "0",
+    "title": "Tuyển dụng",
+    "is_open": true,
+    "words": [
+      {
+        "item_code": "A01",
+        "word": "apply",
+        "meaning_vi": [
+          "ứng tuyển",
+          "nộp đơn"
+        ],
+        "pos": "verb",
+        "definition_en": "to formally ask for a job",
+        "example": "You can apply for the job online.",
+        "id": "0-0",
+        "lesson_id": "0"
+      },
+      {
+        "item_code": "A02",
+        "word": "recruit",
+        "meaning_vi": [
+          "tuyển dụng",
+          "tuyển người"
+        ],
+        "pos": "verb",
+        "definition_en": "to find new people to work for an organization",
+        "example": "We need to recruit two engineers.",
+        "id": "0-1",
+        "lesson_id": "0"
+      },
+      {
+        "item_code": "A03",
+        "word": "hire",
+        "meaning_vi": [
+          "thuê",
+          "tuyển vào làm"
+        ],
+        "pos": "verb",
+        "definition_en": "to give someone a job",
+        "example": "They plan to hire a designer.",
+        "id": "0-2",
+        "lesson_id": "0"
+      },
+      {
+        "item_code": "A04",
+        "word": "interview",
+        "meaning_vi": [
+          "phỏng vấn"
+        ],
+        "pos": "verb",
+        "definition_en": "to ask a candidate questions about a job",
+        "example": "We will interview three candidates.",
+        "id": "0-3",
+        "lesson_id": "0"
+      },
+      {
+        "item_code": "A05",
+        "word": "applicant",
+        "meaning_vi": [
+          "ứng viên",
+          "người nộp đơn"
+        ],
+        "pos": "noun",
+        "definition_en": "a person who applies for a job",
+        "example": "Each applicant must send a CV.",
+        "id": "0-4",
+        "lesson_id": "0"
+      }
+    ]
+  },
+  {
+    "id": "1",
+    "title": "Văn phòng",
+    "is_open": true,
+    "words": [
+      {
+        "item_code": "B01",
+        "word": "deadline",
+        "meaning_vi": [
+          "hạn chót",
+          "hạn cuối"
+        ],
+        "pos": "noun",
+        "definition_en": "the latest time to finish something",
+        "example": "The deadline is Friday.",
+        "id": "1-0",
+        "lesson_id": "1"
+      },
+      {
+        "item_code": "B02",
+        "word": "invoice",
+        "meaning_vi": [
+          "hóa đơn",
+          "hoá đơn"
+        ],
+        "pos": "noun",
+        "definition_en": "a document listing what a customer must pay",
+        "example": "Please email the invoice today.",
+        "id": "1-1",
+        "lesson_id": "1"
+      },
+      {
+        "item_code": "B03",
+        "word": "meeting",
+        "meaning_vi": [
+          "cuộc họp"
+        ],
+        "pos": "noun",
+        "definition_en": "a gathering to discuss something",
+        "example": "The meeting starts at nine.",
+        "id": "1-2",
+        "lesson_id": "1"
+      },
+      {
+        "item_code": "B04",
+        "word": "report",
+        "meaning_vi": [
+          "báo cáo"
+        ],
+        "pos": "noun",
+        "definition_en": "a document presenting information",
+        "example": "Please read the report before lunch.",
+        "id": "1-3",
+        "lesson_id": "1"
+      },
+      {
+        "item_code": "B05",
+        "word": "follow up",
+        "meaning_vi": [
+          "theo dõi tiếp",
+          "liên hệ lại"
+        ],
+        "pos": "verb",
+        "definition_en": "to take further action after an earlier contact",
+        "example": "I will follow up with the client tomorrow.",
+        "id": "1-4",
+        "lesson_id": "1"
+      }
+    ]
+  }
+]

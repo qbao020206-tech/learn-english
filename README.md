@@ -1,0 +1,59 @@
+# Learn English
+
+Website tự học từ vựng theo buổi, có trang quản trị riêng. Giao diện dùng JavaScript, Vite và phông Be Vietnam Pro đóng gói cùng ứng dụng. Supabase lưu danh mục, từ vựng và quyền quản trị viên. Mọi người đều có thể đọc nội dung của buổi đang mở.
+
+## Chạy trên Windows
+
+Dùng Node.js 24 và PowerShell tại thư mục dự án.
+
+```powershell
+npm.cmd ci
+npm.cmd run doctor
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+- [Học viên trên máy](http://127.0.0.1:5173/) chọn buổi, chọn Luyện tập hoặc Kiểm tra, dạng bài, số câu và bấm Bắt đầu. Thời gian 0 phút nghĩa là không hẹn giờ.
+- [Quản trị trên máy](http://127.0.0.1:5173/admin.html) cần kết nối Supabase để đăng nhập.
+- Khi chưa có cấu hình, ứng dụng dùng hai buổi mẫu với 10 từ. Lệnh `npm.cmd run preview -- --host 127.0.0.1 --port 5173 --strictPort` phục vụ bản đã build. Chỉ chạy một máy chủ trên cổng này.
+
+## Học và kiểm tra
+
+Thẻ ghi nhớ có tự đánh giá. Các dạng khác gồm dịch hai chiều, điền chữ, điền câu, định nghĩa, nghe chép, nghe chọn nghĩa, trắc nghiệm, ghép cặp, đảo chữ và đề trộn. Giọng đọc dùng tiếng Anh trên thiết bị. Nếu thiếu giọng hoặc phát âm lỗi, câu nghe chuyển sang câu có chữ.
+
+Lượt luyện cho phản hồi ngay và đưa từ chưa nhớ trở lại một lần trong lượt. Có thể tiếp tục ôn từ trang chọn buổi. Lượt kiểm tra chỉ chấm khi nộp hoặc hết giờ. Câu bỏ trống tính sai. Điểm dùng để tự đánh giá.
+
+Tiến độ, câu trả lời và lịch sử chỉ sống trong bộ nhớ của từng tab. F5, rời trang hoặc kết thúc phiên sẽ xóa chúng. Ứng dụng kiểm tra lại quyền khi chuyển lượt, trở lại tab và nộp bài. Câu của buổi đã khóa bị loại khỏi mẫu số. Việc khóa không thu hồi được bản sao người khác đã tải xuống.
+
+## Nhập và sao lưu
+
+1. Đăng nhập bằng tài khoản GitHub đã được cấp quyền. Mở **Nhập Excel hoặc CSV** và chọn tệp XLSX nhiều tab hoặc CSV UTF-8 một buổi. Giới hạn 5 MB và 5.000 dòng dữ liệu mỗi tab. Dùng giá trị tĩnh, không nhập công thức.
+2. Hàng đầu gồm `word` và `meaning_vi`. Dùng dấu `|` để ngăn các nghĩa. Có thể bổ sung `item_code`, `pos`, `definition_en`, `example`, `ipa` và `aliases_en`. Xem hai tab mẫu trong [tài liệu yêu cầu](docs/Phuong_an_WEB_Learn_English.md).
+3. Kiểm tra lỗi, dòng trùng, cột nhận diện và chọn đích cho từng tab. Chọn **Đối chiếu**, xem nội dung thêm, sửa và loại bỏ rồi mới xác nhận. Mỗi lần lưu chỉ áp dụng cho một tab. Một tab lỗi không hoàn tác các tab đã lưu trước đó.
+4. Buổi mới được khóa. Dùng **Xem và sửa** để xem thẻ, sửa từ. Bấm **Mở buổi** để công khai. Chọn **Thứ tự** để đặt vị trí.
+5. Dùng **Xuất Excel** để lưu riêng bản sao từ vựng. Giữ nguyên `item_code` khi sửa hoặc đổi thứ tự dòng. Nếu để trống, mã sinh theo số dòng. Khi khôi phục, chọn đúng buổi đích, nhất là khi tên bị rút gọn theo giới hạn tên tab Excel. Kiểm tra lại thứ tự và trạng thái khóa riêng. Bản sao từ vựng không bao gồm quyền quản trị.
+
+## Kiểm thử
+
+Chạy trên bản sao sạch chưa có `.env` hay biến `VITE_*` khi thử demo. Không xóa cấu hình thật.
+
+```powershell
+npm.cmd test
+npm.cmd run build
+npx.cmd playwright install chromium
+npm.cmd run smoke
+npm.cmd run integration
+```
+
+- Bộ kiểm thử Node.js chạy nghiệp vụ, xử lý Excel, hai migration và phân quyền trên PGlite với `auth.uid()` giả lập.
+- Smoke dùng Chromium trên 4173. Bộ kiểm thử tích hợp dùng 4174 và API giả lập, bao gồm ngắt mạng, khóa giữa bài, đồng hồ và quản trị.
+- Các kiểm thử trên máy chưa xác minh OAuth hoặc chính sách đang chạy trên Supabase thật.
+
+## Phát hành
+
+`npm.cmd run login` trong terminal tương tác dùng các CLI chính thức để đăng nhập GitHub và Supabase khi cần. Không gửi mã xác thực hoặc khóa qua chat. Xác minh tài khoản và quyền công khai trước khi tạo kho GitHub. Chỉ dùng tổ chức Supabase Free đã kiểm tra và dự án mới dành riêng cho website này.
+
+Sau khi liên kết CLI với đúng project, kiểm tra lịch sử migration, xem trước bằng `npx.cmd supabase db push --remote --dry-run --skip-vault` rồi áp dụng bằng `npx.cmd supabase db push --remote --skip-vault`. Không reset dữ liệu từ xa.
+
+Đặt `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` loại `sb_publishable_…` trong `.env.local` và GitHub Actions repository variables. Không đưa khóa riêng, mật khẩu hoặc thông tin xác thực vào Vite. Tạo GitHub OAuth App với callback do Supabase cung cấp. Cấu hình provider GitHub trong Supabase Auth, Site URL là URL Pages, thêm redirect chính xác đến `admin.html` trên Pages và máy phát triển. Chỉ cấp quyền trong `public.admin_users` sau khi xác minh danh tính GitHub và UUID Supabase của chủ tài khoản.
+
+Workflow [Pages](.github/workflows/pages.yml) kiểm thử trước khi build với cấu hình thật, chỉ tải lên `dist` và chỉ triển khai nhánh `main`. Chọn nguồn GitHub Actions cho Pages. Sau khi triển khai, kiểm tra cả hai URL, truy vấn trực tiếp bằng khách và người đăng nhập thường, quyền quản trị, khóa buổi và hai phiên độc lập. Trạng thái triển khai hiện tại nằm trong [GitHub Actions](https://github.com/qbao020206-tech/learn-english/actions).

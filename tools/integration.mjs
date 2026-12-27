@@ -1,0 +1,243 @@
+import { chromium } from 'playwright'
+import { build, preview } from 'vite'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { write } from 'xlsx'
+import { makeBook } from '../src/sheets.js'
+
+const data = JSON.parse(readFileSync('src/demo.json', 'utf8'))
+const url = 'http://127.0.0.1:4174/'
+const backend = 'https://mock.invalid'
+const config = {
+  envDir: false,
+  logLevel: 'error',
+  define: {
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(backend),
+    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(
+      'sb_publishable_test_only',
+    ),
+  },
+  build: { outDir: 'dist-test' },
+}
+await build(config)
+const server = await preview({
+  ...config,
+  preview: { port: 4174, host: '127.0.0.1', strictPort: true },
+})
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+})
+try {
+  const context = await browser.newContext()
+  context.setDefaultTimeout(5000)
+  const errors = []
+  const requests = []
+  let lessons = [],
+    member = false,
+    offline = false
+  const local = async (p) => {
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.route('**/*', async (route) => {
+      const req = route.request(),
+        u = new URL(req.url())
+      if (req.url().startsWith(url)) return route.continue()
+      if (u.origin !== backend) {
+        errors.push(u.origin)
+        return route.abort()
+      }
+      const path = u.pathname.replace('/rest/v1/', '')
+      const method = req.method()
+      const json = (data, status = 200) =>
+        route.fulfill({
+          status,
+          json: data,
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-headers': '*',
+          },
+        })
+      requests.push({ path, method, url: req.url(), body: req.postData() })
+      if (offline) return json({ message: 'Offline' }, 400)
+      if (path === 'admin_users')
+        return json(member ? [{ user_id: 'test' }] : [])
+      if (path === 'lessons' && method === 'GET')
+        return json(
+          lessons.map(({ words, ...l }) => ({
+            ...l,
+            vocabulary: [{ count: l.is_open || member ? words.length : 0 }],
+          })),
+        )
+      if (path === 'vocabulary')
+        return json(
+          lessons
+            .filter(
+              (l) =>
+                u.searchParams.get('lesson_id').includes(l.id) &&
+                (l.is_open || member),
+            )
+            .flatMap((l) => l.words),
+        )
+      const body = req.postDataJSON()
+      if (path === 'lessons' && method === 'PATCH') {
+        const l = lessons.find((l) => 'eq.' + l.id === u.searchParams.get('id'))
+        Object.assign(l, body)
+        return json({ id: l.id })
+      }
+      if (path === 'rpc/import_new_lesson') {
+        lessons.push({
+          id: String(lessons.length),
+          title: body.p_title,
+          sort_order: 0,
+          is_open: false,
+          words: body.p_rows,
+          updated_at: new Date().toISOString(),
+        })
+        return json('id')
+      }
+      if (path === 'rpc/update_lesson') {
+        const l = lessons.find((l) => l.id === body.p_id)
+        l.words = body.p_rows
+        return json(l.id)
+      }
+      errors.push(path)
+      return json({}, 400)
+    })
+  }
+  const a = await context.newPage()
+  await local(a)
+  await a.goto(url)
+  await a.getByText('Chưa có buổi học.').waitFor()
+  lessons = structuredClone(data)
+  lessons[1].is_open = false
+  await a.reload()
+  await a.locator('.tile').first().waitFor()
+  assert.ok(await a.locator('.tile input').last().isDisabled())
+  offline = true
+  await a.click('#all')
+  await a.locator('#retry').waitFor()
+  offline = false
+  lessons[1].is_open = true
+  await a.click('#retry')
+  await a.click('#all')
+  await a.getByText('2 buổi · 10 từ').waitFor()
+  lessons[1].is_open = false
+  await a.click('#start')
+  await a.getByText('1 buổi · 5 từ').waitFor()
+  lessons[1].is_open = true
+  await a.reload()
+  await a.click('#all')
+  await a.click('#quiz')
+  await a.selectOption('#kind', 'vi')
+  await a.click('#start')
+  const before = requests.length
+  for (const answer of ['apply', 'recruit', 'hire', 'interview', 'applicant']) {
+    await a.fill('#answer', answer)
+    await a.click('#next')
+  }
+  assert.equal(requests.length, before)
+  lessons[1].is_open = false
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await a.getByText(/5\/5 câu đúng/).waitFor()
+  await a.click('#return')
+  await a.click('#end')
+  await a.click('#all')
+  await a.click('#quiz')
+  await a.selectOption('#kind', 'vi')
+  await a.fill('#minutes', '1')
+  await a.clock.install()
+  await a.click('#start')
+  await a.fill('#answer', 'apply')
+  await a.clock.fastForward(61000)
+  await a.getByText(/1\/5 câu đúng/).waitFor()
+  assert.ok(
+    requests.every(
+      (r) =>
+        r.method === 'GET' &&
+        !r.body &&
+        !r.url.includes('apply') &&
+        ['lessons', 'vocabulary'].includes(r.path),
+    ),
+  )
+  assert.equal(
+    await a.evaluate(() => localStorage.length + sessionStorage.length),
+    0,
+  )
+  await a.close()
+  console.log(
+    'OK: empty, locked, offline/retry, 10 → 5, timer, read-only requests',
+  )
+  const p = await context.newPage()
+  await local(p)
+  await p.setViewportSize({ width: 375, height: 800 })
+  await p.goto(url + 'admin.html')
+  await p.locator('#login').waitFor()
+  await p.evaluate(() =>
+    localStorage.setItem(
+      'learn-admin',
+      JSON.stringify({
+        access_token: 'fake.session.only',
+        refresh_token: 'local',
+        user: { id: 'test' },
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        token_type: 'bearer',
+      }),
+    ),
+  )
+  await p.reload()
+  await p.getByText(/chưa được cấp quyền/).waitFor()
+  assert.equal(await p.locator('input').count(), 0)
+  lessons = []
+  member = true
+  await p.reload()
+  p.on('dialog', async (d) => {
+    if (d.type() !== 'confirm') errors.push(d.message())
+    await d.accept()
+  })
+  const book = await makeBook(
+    data.map((l) => ({ title: l.title, rows: l.words })),
+  )
+  const upload = async () =>
+    p.setInputFiles('input[type=file]', {
+      name: 'example.xlsx',
+      mimeType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: write(book, { type: 'buffer', bookType: 'xlsx' }),
+    })
+  await upload()
+  for (let i = 0; i < 2; i++) {
+    await p.click('#compare0')
+    await p.getByText(/Thêm 5 · Sửa 0 · Loại bỏ 0/).waitFor()
+    await p.click('#save0')
+    await p.locator('#lock' + i).waitFor()
+  }
+  assert.ok(lessons.every((l) => !l.is_open))
+  await p.click('#lock0')
+  await p.getByText('Khóa buổi').waitFor()
+  await p.click('#edit0')
+  await p.click('#show0')
+  await p.click('#flip')
+  await p.getByText('ứng tuyển · nộp đơn').waitFor()
+  await p.click('#change0')
+  await p.locator('#form0 input').nth(2).fill('nộp đơn')
+  await p.click('#form0 button')
+  await p.getByText(/Đã cập nhật A01/).waitFor()
+  assert.deepEqual(lessons[0].words[0].meaning_vi, ['nộp đơn'])
+  await upload()
+  await p.click('#compare0')
+  await p.getByText(/Thêm 0 · Sửa 1 · Loại bỏ 0/).waitFor()
+  await p.click('#save0')
+  await p.getByText(/Đã lưu Tuyển dụng/).waitFor()
+  assert.equal(lessons.length, 2)
+  assert.equal(lessons[0].words.length, 5)
+  const downloaded = p.waitForEvent('download')
+  await p.click('#export')
+  assert.equal((await downloaded).suggestedFilename(), 'learn-english.xlsx')
+  assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log(
+    'OK: simulated API, guest, member, admin import ×2, toggle, preview, edit, diff, update, export',
+  )
+} finally {
+  await browser.close()
+  await server.close()
+}
