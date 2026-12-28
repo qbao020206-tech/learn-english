@@ -26,6 +26,9 @@ test('Phân quyền Supabase trên PostgreSQL tạm với auth.uid giả lập',
       'utf8',
     ),
   )
+  await db.exec(
+    readFileSync('supabase/migrations/20261228000300_import_title.sql', 'utf8'),
+  )
   const rows = async (sql) => (await db.query(sql)).rows
   const words = () => rows('select word from public.vocabulary')
   const item = { word: 'applicant', meaning_vi: ['ứng viên'], item_code: '01' }
@@ -109,6 +112,35 @@ test('Phân quyền Supabase trên PostgreSQL tạm với auth.uid giả lập',
   assert.equal((await snapshot()).length, 1)
   await db.exec("set app.uid='" + other + "'")
   assert.deepEqual(await words(), [{ word: 'applicant' }])
-  await db.exec('delete from public.vocabulary')
+  await db.exec('delete from public.vocabulary; delete from public.lessons')
   assert.equal((await words()).length, 1)
+  const rename = async (title) =>
+    db.query(
+      "select public.import_lesson_revision(id,updated_at,$1::jsonb,0,true,$2) from public.lessons where title='A'",
+      [JSON.stringify([{ ...item, word: 'changed' }]), title],
+    )
+  await assert.rejects(rename('Other'), (e) => e.code === '42501')
+  await db.exec("set role anon;set app.uid=''")
+  await assert.rejects(rename('Other'), (e) => e.code === '42501')
+  await assert.rejects(
+    db.exec('delete from public.lessons'),
+    (e) => e.code === '42501',
+  )
+  await db.exec("set role authenticated; set app.uid='" + admin + "'")
+  await add('Keep', [item])
+  const stamp = await version()
+  await assert.rejects(rename('Keep'), (e) => e.code === '23505')
+  assert.equal(await version(), stamp)
+  assert.equal((await words()).filter((w) => w.word === 'changed').length, 0)
+  await rename('New')
+  assert.equal((await words()).filter((w) => w.word === 'changed').length, 1)
+  const stale = await db.query(
+    "delete from public.lessons where title='New' and updated_at=$1 returning id",
+    [stamp],
+  )
+  assert.equal(stale.rows.length, 0)
+  await db.exec("delete from public.lessons where title='New'")
+  assert.deepEqual(await words(), [{ word: 'applicant' }])
+  await add('New', [item])
+  assert.equal((await words()).length, 2)
 })

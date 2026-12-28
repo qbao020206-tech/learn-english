@@ -94,28 +94,129 @@ async function main() {
   }
   await dashboard()
 }
+function validTitle(value, lesson) {
+  const title = value.trim().normalize('NFC')
+  if (!title || title.length > 160)
+    throw Error('Tên buổi cần từ 1 đến 160 ký tự.')
+  if (
+    lessons.some(
+      (l) =>
+        l.id !== lesson?.id &&
+        l.title.normalize('NFC').toLowerCase() === title.toLowerCase(),
+    )
+  )
+    throw Error(
+      'Tên buổi đã tồn tại. Chọn tên khác hoặc cập nhật buổi hiện có.',
+    )
+  return title
+}
+function manage(l, remove) {
+  const dialog = document.createElement('dialog')
+  dialog.setAttribute('aria-labelledby', 'dialogTitle')
+  dialog.innerHTML = `<form>
+ <span class="symbol ${remove ? 'danger' : ''}">${icon(remove ? 'Trash2' : 'Pencil')}</span>
+ <h2 id="dialogTitle">${remove ? 'Xóa buổi học?' : 'Đổi tên buổi học'}</h2>
+ ${remove ? `<p>Buổi <b>${esc(l.title)}</b> và toàn bộ <b>${l.vocabulary[0].count} từ</b> trong buổi sẽ bị xóa vĩnh viễn. Hãy xuất Excel trước nếu cần bản sao.</p>` : `<label>Tên buổi<input required maxlength="160" value="${esc(l.title)}" autofocus></label>`}
+ <div class="actions"><button id="cancel" type="button" class="alt" ${remove ? 'autofocus' : ''}>Hủy</button>
+ <button id="confirm" class="${remove ? 'destructive' : ''}">${remove ? 'Xóa vĩnh viễn' : 'Lưu tên'}</button></div></form>`
+  document.body.append(dialog)
+  dialog.onclose = () => dialog.remove()
+  $('#cancel').onclick = () => dialog.close()
+  on(
+    dialog.querySelector('form'),
+    async () => {
+      const title = remove
+        ? l.title
+        : validTitle(dialog.querySelector('input').value, l)
+      const confirmButton = $('#confirm')
+      if (confirmButton.disabled) return
+      confirmButton.disabled = true
+      dialog.oncancel = (e) => e.preventDefault()
+      $('#cancel').disabled = true
+      try {
+        const table = db.from('lessons')
+        const query = remove ? table.delete() : table.update({ title })
+        await request(
+          query
+            .eq('id', l.id)
+            .eq('updated_at', l.updated_at)
+            .select('id')
+            .single(),
+        )
+      } finally {
+        confirmButton.disabled = false
+        dialog.oncancel = null
+        dialog.querySelector('#cancel').disabled = false
+      }
+      dialog.close()
+      message = remove
+        ? 'Đã xóa buổi “' + title + '”.'
+        : 'Đã đổi tên thành “' + title + '”.'
+      await dashboard()
+    },
+    'onsubmit',
+  )
+  dialog.showModal()
+}
 async function dashboard() {
   lessons = await catalog()
-  app.innerHTML = `<div class="row"><h1>Quản lý buổi học</h1><button id="logout" class="alt">Đăng xuất</button></div>
+  const opened = lessons.filter((l) => l.is_open).length
+  const total = lessons.reduce((sum, l) => sum + l.vocabulary[0].count, 0)
+  app.innerHTML = `<div class="row page-title"><h1>Quản lý buổi học</h1><div class="actions"><a href="./" target="_blank" rel="noopener">Trang học viên ${icon('ArrowUpRight')}</a><button id="logout" class="end">${icon('LogOut')}Đăng xuất</button></div></div>
  ${message ? `<div class="notice">${esc(message)}</div>` : ''}
- <section class="box"><h2>${icon('FileSpreadsheet')}Nhập Excel hoặc CSV</h2>
- <p>Mỗi tab là một buổi. Cần cột word và meaning_vi. Dùng dấu | để tách các nghĩa. Buổi mới luôn khóa.</p>
- <input type="file" accept=".xlsx,.csv" aria-label="Chọn tệp"><div id="preview"></div></section>
- <section class="box"><div class="row"><h2>Danh sách buổi</h2><button id="export" class="alt" ${lessons.length ? '' : 'disabled'}>Xuất Excel</button></div>
+ <section class="inventory">
+ ${[
+   [lessons.length, 'Buổi học', 'LibraryBig'],
+   [total, 'Từ vựng', 'BookOpen'],
+   [opened, 'Đang mở', 'Unlock'],
+   [lessons.length - opened, 'Đã khóa', 'LockKeyhole'],
+ ]
+   .map(
+     ([num, label, img]) =>
+       `<div><span class="symbol">${icon(img)}</span><div><strong>${num}</strong><small>${label}</small></div></div>`,
+   )
+   .join('')}
+ </section>
+ <section class="box importer"><div class="dropzone"><div><h2>${icon('FileSpreadsheet')}Nhập Excel hoặc CSV</h2>
+ <p>Mỗi sheet là một buổi. Bạn có thể đổi tên trước khi lưu.</p>
+ <small>Cần cột <b>word</b> và <b>meaning_vi</b> · Tối đa 5 MB</small></div>
+ <label class="upload">${icon('UploadCloud')}<span><b>Chọn tệp</b> hoặc kéo thả vào đây</span>
+ <input type="file" accept=".xlsx,.csv" aria-label="Chọn tệp"></label></div><div id="preview"></div></section>
+ <section class="box listing"><div class="row"><h2>${icon('FolderOpen')}Danh sách buổi</h2><button id="export" class="alt" ${lessons.length ? '' : 'disabled'}>${icon('Download')}Xuất Excel</button></div>
+ <div class="filters"><label>${icon('Search')}<input id="search" type="search" aria-label="Tìm buổi" placeholder="Tìm buổi theo tên…"></label>
+ <select id="filter" aria-label="Lọc trạng thái"><option value="">Tất cả trạng thái</option><option value="open">Đang mở</option><option value="closed">Đã khóa</option></select></div>
+ <p id="noMatches" hidden>Không tìm thấy buổi phù hợp.</p>
  ${
    lessons
      .map(
-       (
-         l,
-         i,
-       ) => `<hr><div class="row"><div><b>${esc(l.title)}</b><br><small>${status(l)} · ${l.vocabulary[0].count} từ · ${date(l)}</small></div>
+       (l, i) => `<article class="lesson">
+ <div class="lessonInfo"><span class="symbol">${icon('BookOpen')}</span><div><h3>${esc(l.title)}</h3>
+ <small>${l.vocabulary[0].count} từ · ${date(l)}</small></div></div>
+ <span class="status ${l.is_open ? 'open' : ''}">${status(l)}</span>
  <div class="actions"><button class="text" id="sort${i}">Thứ tự ${l.sort_order}</button><button class="alt" id="edit${i}">Xem và sửa</button>
- <button id="lock${i}">${l.is_open ? 'Khóa buổi' : 'Mở buổi'}</button></div></div>`,
+ <button class="toggle" id="lock${i}">${icon(l.is_open ? 'LockKeyhole' : 'Unlock')}${l.is_open ? 'Khóa buổi' : 'Mở buổi'}</button>
+ <button class="smallBtn" id="rename${i}" title="Đổi tên" aria-label="Đổi tên ${esc(l.title)}">${icon('Pencil')}</button>
+ <button class="smallBtn danger" id="delete${i}" title="Xóa buổi" aria-label="Xóa buổi ${esc(l.title)}">${icon('Trash2')}</button></div></article>`,
      )
      .join('') || '<p>Chưa có buổi học.</p>'
  }</section>`
   message = ''
   actions()
+  function filter() {
+    let visible = 0
+    const query = $('#search').value.trim().toLowerCase()
+    const state = $('#filter').value
+    app.querySelectorAll('.lesson').forEach((el, i) => {
+      const l = lessons[i]
+      el.hidden =
+        !l.title.toLowerCase().includes(query) ||
+        (!!state && l.is_open !== (state === 'open'))
+      if (!el.hidden) visible++
+    })
+    $('#noMatches').hidden = visible > 0 || !lessons.length
+  }
+  $('#search').oninput = filter
+  $('#filter').onchange = filter
   button('export', async () => {
     const sheets = []
     for (const l of lessons)
@@ -123,6 +224,8 @@ async function dashboard() {
     await download(sheets)
   })
   lessons.forEach((l, i) => {
+    button('rename' + i, () => manage(l, false))
+    button('delete' + i, () => manage(l, true))
     button('lock' + i, async () => {
       if (
         !l.is_open &&
@@ -146,10 +249,15 @@ async function dashboard() {
     $('input[type=file]'),
     async (e) => {
       const file = e.target.files[0]
+      e.target.value = ''
       pending = []
       $('#preview').replaceChildren()
       if (file) {
-        pending = await readSheets(file)
+        pending = (await readSheets(file)).map((s) => ({
+          ...s,
+          draft: s.title,
+          targetId: lessons.find((l) => l.title === s.title)?.id ?? '',
+        }))
         preview()
       }
     },
@@ -173,7 +281,7 @@ function preview() {
   const area = $('#preview')
   area.innerHTML = pending
     .map(
-      (s, i) => `<article><hr><h3>${esc(s.title)}</h3>
+      (s, i) => `<article><h3>Sheet · ${esc(s.title)}</h3>
  <p>${s.rows.length} dòng hợp lệ · ${s.empty} dòng trống · ${s.duplicates.length} từ trùng · ${s.errors.length} lỗi</p>
  <small>Cột nhận diện · ${esc(s.names.filter((n) => fields.includes(n)).join(', '))}</small>
  ${s.duplicates.length ? `<p>Trùng từ và nghĩa ở dòng ${s.duplicates.join(', ')}</p>` : ''}
@@ -183,7 +291,7 @@ function preview() {
    s.errors.length
      ? ''
      : `<details><summary>Xem các dòng</summary>${s.rows.map((w) => `<p>${describe(w)}</p>`).join('')}</details>
- <label>Đích nhập<select id="target${i}"><option value="">Tạo buổi mới</option>${lessons.map((l, j) => `<option value="${j}" ${l.title === s.title ? 'selected' : ''}>Cập nhật · ${esc(l.title)} (${status(l)})</option>`).join('')}</select></label>
+ <div class="importFields"><label>Đích nhập<select id="target${i}"><option value="">Tạo buổi mới</option>${lessons.map((l, j) => `<option value="${j}" ${l.id === s.targetId ? 'selected' : ''}>Cập nhật · ${esc(l.title)} (${status(l)})</option>`).join('')}</select></label><label>Tên buổi học<input id="title${i}" maxlength="160" required value="${esc(s.draft)}"></label></div>
  <button class="alt" id="compare${i}">Đối chiếu</button><div id="changes${i}"></div>`
  }</article>`,
     )
@@ -192,12 +300,23 @@ function preview() {
     if (s.errors.length) return
     const target = $('#target' + i),
       changes = $('#changes' + i)
-    target.onchange = () => changes.replaceChildren()
+    const name = $('#title' + i)
+    name.oninput = () => {
+      s.draft = name.value
+      changes.replaceChildren()
+    }
+    target.onchange = () => {
+      const chosen = lessons[target.value]
+      s.targetId = chosen?.id ?? ''
+      name.value = s.draft = chosen?.title ?? s.title
+      changes.replaceChildren()
+    }
     button('compare' + i, async () => {
       const l = lessons[target.value]
+      const title = validTitle(name.value, l)
       const old = l ? await getWords([l.id]) : []
       const d = diff(old, s.rows)
-      changes.innerHTML = `<p>Thêm ${d.added.length} · Sửa ${d.edited.length} · Loại bỏ ${d.removed.length}</p>
+      changes.innerHTML = `<p>${l && l.title !== title ? esc(l.title) + ' → ' : ''}<b>${esc(title)}</b></p><p>Thêm ${d.added.length} · Sửa ${d.edited.length} · Loại bỏ ${d.removed.length}</p>
  <details><summary>Chi tiết thay đổi</summary>
  ${d.added.map((w) => `<p>+ ${describe(w)}</p>`).join('')}
  ${d.edited.map(([a, b]) => `<p>${esc(a.item_code)} · ${fields.flatMap((k, n) => (cells(a)[n] === cells(b)[n] ? [] : [esc(k + ' ' + cells(a)[n] + ' → ' + cells(b)[n])])).join(' · ')}</p>`).join('')}
@@ -206,25 +325,28 @@ function preview() {
       button('save' + i, async () => {
         if (
           !confirm(
-            `Nhập ${s.title} vào ${l?.title || 'buổi mới'}? Loại bỏ ${d.removed.length} từ. ${l?.is_open ? 'Thay đổi sẽ công khai ngay.' : ''}`,
+            l
+              ? `Cập nhật buổi “${l.title}” từ sheet “${s.title}”? ${l.title !== title ? 'Tên mới là “' + title + '”. ' : ''}Loại bỏ ${d.removed.length} từ. ${l.is_open ? 'Thay đổi sẽ công khai ngay.' : ''}`
+              : `Tạo buổi “${title}” từ sheet “${s.title}” với ${s.rows.length} từ?`,
           )
         )
           return
-        if (l) await save(l, s.rows, d.removed.length)
+        if (l) await save(l, s.rows, d.removed.length, title)
         else
           await request(
-            db.rpc('import_new_lesson', { p_title: s.title, p_rows: s.rows }),
+            db.rpc('import_new_lesson', { p_title: title, p_rows: s.rows }),
           )
         pending.splice(i, 1)
-        message = 'Đã lưu ' + (l?.title || s.title) + '.'
+        message = 'Đã lưu ' + title + '.'
         await dashboard()
       })
     })
   })
 }
-async function save(l, rows, removed) {
+async function save(l, rows, removed, title = l.title) {
   await request(
-    db.rpc('update_lesson', {
+    db.rpc(title === l.title ? 'update_lesson' : 'import_lesson_revision', {
+      ...(title !== l.title ? { p_title: title } : {}),
       p_id: l.id,
       p_version: l.updated_at,
       p_rows: rows,

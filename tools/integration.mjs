@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { write } from 'xlsx'
 import { makeBook } from '../src/sheets.js'
 
@@ -77,6 +77,16 @@ try {
             )
             .flatMap((l) => l.words),
         )
+      if (path === 'lessons' && method === 'DELETE') {
+        const index = lessons.findIndex(
+          (l) =>
+            'eq.' + l.id === u.searchParams.get('id') &&
+            'eq.' + l.updated_at === u.searchParams.get('updated_at'),
+        )
+        if (index < 0) return json({ code: 'PGRST116' }, 406)
+        const [removed] = lessons.splice(index, 1)
+        return json({ id: removed.id })
+      }
       const body = req.postDataJSON()
       if (path === 'lessons' && method === 'PATCH') {
         const l = lessons.find((l) => 'eq.' + l.id === u.searchParams.get('id'))
@@ -94,8 +104,12 @@ try {
         })
         return json('id')
       }
-      if (path === 'rpc/update_lesson') {
+      if (
+        path === 'rpc/update_lesson' ||
+        path === 'rpc/import_lesson_revision'
+      ) {
         const l = lessons.find((l) => l.id === body.p_id)
+        if (path === 'rpc/import_lesson_revision') l.title = body.p_title
         l.words = body.p_rows
         return json(l.id)
       }
@@ -107,6 +121,40 @@ try {
   await local(a)
   await a.goto(url)
   await a.getByText('Chưa có buổi học.').waitFor()
+  const big = structuredClone(data[0])
+  big.words = Array.from({ length: 53 }, (_, i) => ({
+    ...big.words[0],
+    word: 'word-' + i,
+    id: 'test' + i,
+  }))
+  big.words.push({ ...big.words[0], id: 'duplicate' })
+  lessons = [big, structuredClone(data[1])]
+  await a.reload()
+  await a.locator('.tile').first().click()
+  await a.getByText('1 buổi · 53 từ').waitFor()
+  assert.equal(await a.inputValue('#size'), '53')
+  await a.click('#less')
+  assert.equal(await a.inputValue('#size'), '52')
+  await a.click('#more')
+  assert.equal(await a.inputValue('#size'), '53')
+  await a.fill('#size', '3')
+  await a.click('#start')
+  await a.getByText(/1 \/ 3$/).waitFor()
+  await a.click('#end')
+  await a.click('#all')
+  await a.getByText('2 buổi · 58 từ').waitFor()
+  assert.equal(await a.inputValue('#size'), '58')
+  await a.click('#quiz')
+  assert.equal(await a.inputValue('#size'), '10')
+  await a.fill('#size', '2')
+  await a.click('#study')
+  assert.equal(await a.inputValue('#size'), '58')
+  await a.fill('#size', '1')
+  await a.locator('.tile').last().click()
+  await a.getByText('1 buổi · 53 từ').waitFor()
+  assert.equal(await a.inputValue('#size'), '53')
+  await a.click('#start')
+  await a.getByText(/1 \/ 53$/).waitFor()
   lessons = structuredClone(data)
   lessons[1].is_open = false
   await a.reload()
@@ -204,6 +252,7 @@ try {
       buffer: write(book, { type: 'buffer', bookType: 'xlsx' }),
     })
   await upload()
+  await p.fill('#title1', 'Văn phòng mới')
   for (let i = 0; i < 2; i++) {
     await p.click('#compare0')
     await p.getByText(/Thêm 5 · Sửa 0 · Loại bỏ 0/).waitFor()
@@ -211,8 +260,21 @@ try {
     await p.locator('#lock' + i).waitFor()
   }
   assert.ok(lessons.every((l) => !l.is_open))
+  assert.equal(lessons[1].title, 'Văn phòng mới')
+  await p.click('#rename1')
+  await p.fill('dialog input', 'Văn phòng')
+  await p.click('#confirm')
+  await p.getByText(/Đã đổi tên/).waitFor()
+  assert.equal(lessons[1].title, 'Văn phòng')
   await p.click('#lock0')
   await p.getByText('Khóa buổi').waitFor()
+  if (existsSync('private')) {
+    await p.evaluate(() => document.fonts.ready)
+    await p.screenshot({ path: 'private/admin-mobile.png', fullPage: true })
+    await p.setViewportSize({ width: 1280, height: 850 })
+    await p.screenshot({ path: 'private/admin.png', fullPage: true })
+    await p.setViewportSize({ width: 375, height: 800 })
+  }
   await p.click('#edit0')
   await p.click('#show0')
   await p.click('#flip')
@@ -225,10 +287,29 @@ try {
   await upload()
   await p.click('#compare0')
   await p.getByText(/Thêm 0 · Sửa 1 · Loại bỏ 0/).waitFor()
+  await p.fill('#title0', 'Tuyển dụng mới')
+  assert.equal(await p.locator('#save0').count(), 0)
+  await p.click('#compare0')
   await p.click('#save0')
   await p.getByText(/Đã lưu Tuyển dụng/).waitFor()
   assert.equal(lessons.length, 2)
   assert.equal(lessons[0].words.length, 5)
+  assert.equal(lessons[0].title, 'Tuyển dụng mới')
+  await p.fill('#search', 'Văn phòng')
+  assert.equal(await p.locator('.lesson:visible').count(), 1)
+  await p.fill('#search', '')
+  await p.click('#delete1')
+  await p.click('#cancel')
+  assert.equal(lessons.length, 2)
+  await p.click('#delete1')
+  await p.click('#confirm')
+  await p.getByText(/Đã xóa buổi/).waitFor()
+  assert.equal(lessons.length, 1)
+  assert.equal(lessons[0].title, 'Tuyển dụng mới')
+  await p.click('#compare0')
+  await p.click('#save0')
+  await p.getByText(/Đã lưu Văn phòng/).waitFor()
+  assert.equal(lessons.length, 2)
   const downloaded = p.waitForEvent('download')
   await p.click('#export')
   assert.equal((await downloaded).suggestedFilename(), 'learn-english.xlsx')

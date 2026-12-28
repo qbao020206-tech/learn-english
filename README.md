@@ -20,6 +20,8 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 Thẻ ghi nhớ có tự đánh giá. Các dạng khác gồm dịch hai chiều, điền chữ, điền câu, định nghĩa, nghe chép, nghe chọn nghĩa, trắc nghiệm, ghép cặp, đảo chữ và đề trộn. Giọng đọc dùng tiếng Anh trên thiết bị. Nếu thiếu giọng hoặc phát âm lỗi, câu nghe chuyển sang câu có chữ.
 
+Luyện tập mặc định chọn tất cả từ sau khi gộp những dòng trùng từ và nghĩa. Có thể dùng nút −, + hoặc nhập số lượng. Khi đổi nhóm buổi hoặc bắt đầu một lượt luyện mới, số lượng trở về mức tối đa. Mỗi dạng chỉ dùng các từ đủ dữ liệu. Số câu kiểm tra được chọn riêng.
+
 Lượt luyện cho phản hồi ngay và đưa từ chưa nhớ trở lại một lần trong lượt. Có thể tiếp tục ôn từ trang chọn buổi. Lượt kiểm tra chỉ chấm khi nộp hoặc hết giờ. Câu bỏ trống tính sai. Điểm dùng để tự đánh giá.
 
 Tiến độ, câu trả lời và lịch sử chỉ sống trong bộ nhớ của từng tab. F5, rời trang hoặc kết thúc phiên sẽ xóa chúng. Ứng dụng kiểm tra lại quyền khi chuyển lượt, trở lại tab và nộp bài. Câu của buổi đã khóa bị loại khỏi mẫu số. Việc khóa không thu hồi được bản sao người khác đã tải xuống.
@@ -28,9 +30,13 @@ Tiến độ, câu trả lời và lịch sử chỉ sống trong bộ nhớ c�
 
 1. Đăng nhập bằng tài khoản GitHub đã được cấp quyền. Mở **Nhập Excel hoặc CSV** và chọn tệp XLSX nhiều tab hoặc CSV UTF-8 một buổi. Giới hạn 5 MB và 5.000 dòng dữ liệu mỗi tab. Dùng giá trị tĩnh, không nhập công thức.
 2. Hàng đầu gồm `word` và `meaning_vi`. Dùng dấu `|` để ngăn các nghĩa. Có thể bổ sung `item_code`, `pos`, `definition_en`, `example`, `ipa` và `aliases_en`. Xem hai tab mẫu trong [tài liệu yêu cầu](docs/Phuong_an_WEB_Learn_English.md).
-3. Kiểm tra lỗi, dòng trùng, cột nhận diện và chọn đích cho từng tab. Chọn **Đối chiếu**, xem nội dung thêm, sửa và loại bỏ rồi mới xác nhận. Mỗi lần lưu chỉ áp dụng cho một tab. Một tab lỗi không hoàn tác các tab đã lưu trước đó.
+3. Kiểm tra lỗi, dòng trùng, cột nhận diện và chọn đích cho từng tab. Đổi **Tên buổi học** theo ý muốn. Nếu tên sheet trùng tên buổi, hãy kiểm tra kỹ đích cập nhật hoặc chọn **Tạo buổi mới** và đặt tên khác. Chọn **Đối chiếu**, xem nội dung thêm, sửa và loại bỏ rồi mới xác nhận. Mỗi lần lưu chỉ áp dụng cho một tab. Một tab lỗi không hoàn tác các tab đã lưu trước đó.
 4. Buổi mới được khóa. Dùng **Xem và sửa** để xem thẻ, sửa từ. Bấm **Mở buổi** để công khai. Chọn **Thứ tự** để đặt vị trí.
 5. Dùng **Xuất Excel** để lưu riêng bản sao từ vựng. Giữ nguyên `item_code` khi sửa hoặc đổi thứ tự dòng. Nếu để trống, mã sinh theo số dòng. Khi khôi phục, chọn đúng buổi đích, nhất là khi tên bị rút gọn theo giới hạn tên tab Excel. Kiểm tra lại thứ tự và trạng thái khóa riêng. Bản sao từ vựng không bao gồm quyền quản trị.
+
+### Đổi tên và xóa buổi
+
+Tìm buổi theo tên hoặc lọc theo trạng thái. Bấm biểu tượng bút chì để đổi tên. Khi nhập lại, tên và từ vựng được cập nhật cùng giao dịch. Nếu cần giữ bản sao, hãy xuất Excel trước khi xóa. Biểu tượng thùng rác mở hộp xác nhận. Chọn **Xóa vĩnh viễn** sẽ xóa buổi và toàn bộ từ thuộc buổi đó. Nếu buổi đã thay đổi sau lúc mở trang, tải lại danh sách để xem phiên bản mới trước khi tiếp tục.
 
 ## Kiểm thử
 

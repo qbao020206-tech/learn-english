@@ -59,7 +59,8 @@ function reset() {
     quiz: false,
     type: 'cards',
     testType: 'mix',
-    size: 10,
+    quizSize: 10,
+    practiceSize: null,
     minutes: 0,
     random: false,
   }
@@ -196,6 +197,7 @@ async function sync(next, load = false) {
       )
     available()
     if (changed.size || removed.length) {
+      settings.practiceSize = null
       notice =
         'Có buổi đã khóa hoặc thay đổi. Đã loại nội dung không còn hợp lệ.'
       const activeTest = round?.quiz
@@ -246,13 +248,16 @@ function stats() {
       return `<p>${modes[type]} · ${right(scores)}/${scores.length}</p>`
     })
     .join('')
-  return `<aside class="box"><h2>${icon('ChartNoAxesColumn')}Phiên học của bạn</h2>
+  const goal = Math.min(5, loaded.length || 5)
+  return `<aside class="box"><h2>${icon('Trophy')}Phiên học của bạn</h2>
  <div class="summary"><div class="ring" style="--pct:${pct}%"><b>${pct}%</b></div><div><b>Tỷ lệ đúng</b><br><small>${right(events)} / ${events.length} lượt trả lời</small></div></div>
  <div class="metrics"><div>${icon('BookOpen')}Đã học <b>${learned.length} / ${loaded.length} từ</b></div>
  <div>${icon('RotateCcw')}Cần ôn <b>${learned.filter(review).length} từ</b></div>
  <div>${icon('ClipboardList')}Kiểm tra <b>${history.length} bài</b></div></div>
  ${bySkill ? `<details><summary>Theo kỹ năng</summary>${bySkill}</details>` : ''}
  ${learned.some(review) ? '<button id="review">Ôn từ chưa nhớ</button>' : ''}
+ <div class="milestone"><b>${learned.length >= goal ? 'Đã đạt mục tiêu!' : `Mục tiêu đầu tiên · ${goal} từ`}</b>
+ <div aria-label="Đã học ${learned.length} từ">${Array.from({ length: goal }, (_, i) => `<span class="${i < learned.length ? 'earned' : ''}">${icon('Star')}</span>`).join('')}</div></div>
  <button id="results" class="alt wide">${icon('History')}Lịch sử kiểm tra</button>
  <p class="hint">Tiến độ chỉ có trong tab này. Tải lại trang hoặc kết thúc phiên sẽ xóa tiến độ.</p></aside>`
 }
@@ -262,11 +267,13 @@ function home() {
   const ready = words.length > 0
   const s = settings
   const kind = s.quiz ? s.testType : s.type
+  const limitKey = s.quiz ? 'quizSize' : 'practiceSize'
+  const size = Math.min(s[limitKey] ?? words.length, words.length)
   const selectedAll = open.every((l) => selected.has(l.id))
-  display(`<section class="hero"><div class="tag">LUYỆN TỪ VỰNG</div><h1>Hôm nay bạn học gì?</h1><p>Chọn một hoặc nhiều buổi để học cùng lúc.</p></section>
+  display(`<section class="hero"><div class="tag">${icon('Sparkles')} GÓC HỌC TỪ VỰNG</div><h1>Hôm nay bạn học gì?</h1><p>Chọn một hoặc nhiều buổi để học cùng lúc.</p></section>
  ${alertBox()}${round ? `<div class="box row"><b>${round.quiz ? 'Bài kiểm tra' : 'Lượt học'} đang làm · ${round.index + 1}/${round.pages.length}</b><button id="resume">Tiếp tục</button></div>` : ''}
  <div class="layout"><div>
- <section class="box"><div class="row"><h2>${icon('LibraryBig')}Chọn buổi học</h2>
+ <section class="box"><div class="row"><h2><span class="step">1</span>Chọn buổi học</h2>
  ${open.length ? `<button id="all" class="text">${selectedAll ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</button>` : ''}</div>
  <div class="grid">${
    lessons
@@ -274,13 +281,13 @@ function home() {
        (l, i) => `<label class="tile">
  <span class="symbol">${icon(!l.is_open ? 'LockKeyhole' : /tuyển/i.test(l.title) ? 'BriefcaseBusiness' : /văn phòng/i.test(l.title) ? 'Building2' : 'BookOpen')}</span>
  <div><small>BUỔI ${String(i + 1).padStart(2, '0')} · ${l.is_open ? count(l) + ' TỪ' : 'ĐÃ KHÓA'}</small>
- <strong>${esc(l.title.replace(/^Buổi\s+\d+\s*[-–]\s*/i, ''))}</strong></div>
+ <strong>${esc(l.title)}</strong></div>
  <input type="checkbox" value="${esc(l.id)}" ${selected.has(l.id) ? 'checked' : ''} ${l.is_open ? '' : 'disabled'}></label>`,
      )
      .join('') || '<p>Chưa có buổi học.</p>'
  }</div>
  <div class="row"><span id="selection">Đã chọn <b>${selected.size} buổi · ${words.length} từ</b></span>${selected.size && !ready ? '<small>Chưa có từ để học.</small>' : ''}</div></section>
- <section class="box"><h2>${icon('Layers')}Cách học</h2>
+ <section class="box settings"><h2><span class="step">2</span>Chọn cách học</h2>
  <div class="switch"><button id="study" aria-pressed="${!s.quiz}">${icon('GraduationCap')}Luyện tập</button><button id="quiz" aria-pressed="${s.quiz}">${icon('NotebookPen')}Kiểm tra</button></div>
  <div class="controls">
  <label>Dạng câu hỏi<select id="kind">${Object.entries(modes)
@@ -290,24 +297,28 @@ function home() {
        `<option value="${k}" ${k === kind ? 'selected' : ''}>${v}</option>`,
    )
    .join('')}</select></label>
- <label>Số ${kind === 'cards' ? 'thẻ' : 'câu'}<input id="size" type="number" min="1" max="${words.length || 5000}" value="${Math.min(s.size, words.length || s.size)}"></label>
+ <div class="amount"><label for="size">Số ${kind === 'cards' ? 'thẻ' : 'câu'}</label>
+ <div class="counter"><button id="less" aria-label="Giảm số lượng">${icon('Minus')}</button><input id="size" required type="number" min="${ready ? 1 : 0}" max="${words.length}" value="${size}" ${ready ? '' : 'disabled'}><button id="more" aria-label="Tăng số lượng">${icon('Plus')}</button></div></div>
  ${s.quiz ? `<label>Phút (0 = tắt)<input id="minutes" type="number" min="0" max="180" value="${s.minutes}"></label>` : ''}</div>
  <div class="row"><label class="check"><input type="checkbox" id="random" ${s.random ? 'checked' : ''}>Trộn thứ tự</label>
  <button id="start" ${ready ? '' : 'disabled'}>${s.quiz ? 'Bắt đầu kiểm tra' : 'Bắt đầu học'}${icon('ArrowRight')}</button></div></section></div>${stats()}</div>`)
   app.querySelectorAll('.tile input').forEach(
     (c) =>
       (c.onchange = () => {
+        s.practiceSize = null
         c.checked ? selected.add(c.value) : selected.delete(c.value)
         notice = ''
         sync(home, true)
       }),
   )
   bind('all', () => {
+    s.practiceSize = null
     selected = new Set(selectedAll ? [] : open.map((l) => l.id))
     notice = ''
     sync(home, true)
   })
   bind('study', () => {
+    if (s.quiz) s.practiceSize = null
     s.quiz = false
     home()
   })
@@ -316,12 +327,34 @@ function home() {
     home()
   })
   $('#kind').onchange = (e) => {
+    if (!s.quiz) s.practiceSize = null
     s[s.quiz ? 'testType' : 'type'] = e.target.value
     home()
   }
   $('#random').onchange = (e) => (s.random = e.target.checked)
-  for (const k of ['size', 'minutes'])
-    if ($('#' + k)) $('#' + k).oninput = (e) => (s[k] = Number(e.target.value))
+  const amount = $('#size')
+  function limits() {
+    $('#less').disabled = !ready || Number(amount.value) <= 1
+    $('#more').disabled = !ready || Number(amount.value) >= words.length
+  }
+  limits()
+  amount.oninput = () => {
+    if (amount.validity.valid) s[limitKey] = Number(amount.value)
+    limits()
+  }
+  for (const [id, delta] of [
+    ['less', -1],
+    ['more', 1],
+  ])
+    bind(id, () => {
+      amount.value = Math.min(
+        words.length,
+        Math.max(1, Number(amount.value) + delta),
+      )
+      amount.oninput()
+    })
+  if ($('#minutes'))
+    $('#minutes').oninput = (e) => (s.minutes = Number(e.target.value))
   bind('start', () => {
     for (const el of app.querySelectorAll('input[type=number]'))
       if (!el.value || !el.reportValidity()) {
@@ -343,7 +376,11 @@ function start(type, quiz, subset) {
       : words
     const requested = subset
       ? pool.length
-      : Math.min(settings.size, pool.length)
+      : Math.min(
+          (quiz ? settings.quizSize : settings.practiceSize) ?? pool.length,
+          pool.length,
+        )
+    if (!quiz && !subset) settings.practiceSize = null
     const pages = generate(pool, type, requested, settings.random, !!voice())
     if (!pages.length) {
       notice = 'Chưa có từ phù hợp. Hãy chọn dạng khác hoặc thêm buổi.'
@@ -417,7 +454,7 @@ function next() {
   if (r.index < r.pages.length) return render()
   sync(() => {
     if (round) finish()
-    display(`${back()}${alertBox()}<section class="box"><h1>Hoàn tất luyện tập</h1><p>${right(r.rows)}/${r.rows.length} lượt đúng không cần gợi ý</p>
+    display(`${back()}${alertBox()}<section class="box done">${icon('Trophy')}<h1>Hoàn tất luyện tập</h1><p>${right(r.rows)}/${r.rows.length} lượt đúng không cần gợi ý</p>
  ${r.rows.length ? details(r.rows) : ''}<button id="return">Về chọn buổi</button></section>`)
     screen = 'summary'
     bind('return', home)
@@ -496,13 +533,14 @@ function render() {
  ${!r.quiz && q.type === 'gap' ? `<button type="button" class="text" id="hint">Gợi ý từng chữ</button><p id="clue">${esc(q.help.slice(0, q.hints || 0))}</p>` : ''}`
   }
   const action = last ? (r.quiz ? 'Nộp bài' : 'Hoàn tất') : 'Tiếp theo'
-  display(`<div class="focused">${head}<form autocomplete="off" class="box card"><div class="tag">${modes[q.type]}</div>
+  display(`<div class="focused">${head}<form autocomplete="off" class="box card ${cards ? 'flash' : ''}"><div class="tag">${icon(cards ? 'Layers' : listen ? 'Headphones' : 'NotebookPen')} ${modes[q.type]}</div>
  ${r.feedback ? `${feedback(page)}<button id="next">${action}</button>` : `${body}${cards ? '' : `<div class="actions"><button id="next">${r.quiz ? action : 'Kiểm tra đáp án'}</button></div>`}`}</form></div>`)
   tick()
   bind('voice', () => speak(q, 1))
   bind('slow', () => speak(q, 0.7))
   bind('flip', () => {
     $('#meaning').hidden = false
+    $('.flash').classList.add('flipped')
     $('#flip').hidden = true
     $('#assess').hidden = false
     q.flipped = true
