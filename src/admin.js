@@ -11,6 +11,18 @@ import {
 } from './shared.js'
 import { readSheets, download } from './sheets.js'
 import { fields, cells, parseRows, diff } from './logic.js'
+import { showLogin, showAccounts } from './accounts.js'
+let owner = false
+let activeUser
+db?.auth.onAuthStateChange((event, session) => {
+  if (
+    activeUser &&
+    (event === 'SIGNED_OUT' || (session && session.user.id !== activeUser))
+  ) {
+    app.replaceChildren()
+    location.replace('./admin.html')
+  }
+})
 let lessons = [],
   pending = [],
   message = ''
@@ -48,6 +60,8 @@ const date = (l) => new Date(l.updated_at).toLocaleString('vi-VN')
 const nav = () =>
   `<div class="row"><button id="home" class="text">${icon('ChevronLeft')}Quản lý buổi học</button><button id="logout" class="alt">Đăng xuất</button></div>`
 function actions() {
+  if (owner && $('#accounts'))
+    button('accounts', () => showAccounts({ nav, actions, on }))
   if ($('#home')) button('home', () => dashboard())
   button('logout', async () => {
     const { error: e } = await db.auth.signOut({ scope: 'local' })
@@ -64,8 +78,7 @@ async function main() {
   }
   const { session } = await request(db.auth.getSession())
   if (!session) {
-    $('#access').innerHTML =
-      '<p>Đăng nhập bằng tài khoản GitHub được cấp quyền quản trị.</p><button id="login">Đăng nhập bằng GitHub</button>'
+    showLogin(on, main)
     button('login', () =>
       request(
         db.auth.signInWithOAuth({
@@ -76,22 +89,25 @@ async function main() {
     )
     return
   }
+  activeUser = session.user.id
   $('#access').innerHTML = '<button class="alt" id="logout">Đăng xuất</button>'
   actions()
   const member = await request(
     db
       .from('admin_users')
-      .select('user_id')
+      .select('user_id,is_super_admin')
       .eq('user_id', session.user.id)
       .maybeSingle(),
   )
   if (!member) {
     $('#access').insertAdjacentHTML(
       'beforeend',
-      `<p>Tài khoản chưa được cấp quyền quản trị.</p><p>ID của bạn · ${esc(session.user.id)}</p>`,
+      `<p>Tài khoản chưa được cấp quyền quản trị hoặc quyền đã bị thu hồi. Hãy liên hệ chủ trang.</p><p>ID của bạn · ${esc(session.user.id)}</p>`,
     )
     return
   }
+  owner = member.is_super_admin === true
+  $('#mode').textContent = owner ? 'Super Admin' : 'Admin'
   await dashboard()
 }
 function validTitle(value, lesson) {
@@ -162,7 +178,7 @@ async function dashboard() {
   lessons = await catalog()
   const opened = lessons.filter((l) => l.is_open).length
   const total = lessons.reduce((sum, l) => sum + l.vocabulary[0].count, 0)
-  app.innerHTML = `<div class="row page-title"><h1>Quản lý buổi học</h1><div class="actions"><a href="./" target="_blank" rel="noopener">Trang học viên ${icon('ArrowUpRight')}</a><button id="logout" class="end">${icon('LogOut')}Đăng xuất</button></div></div>
+  app.innerHTML = `<div class="row page-title"><h1>Quản lý buổi học</h1><div class="actions">${owner ? `<button id="accounts" class="alt">${icon('Users')}Quản lý tài khoản</button>` : ''}<a href="./" target="_blank" rel="noopener">Trang học viên ${icon('ArrowUpRight')}</a><button id="logout" class="end">${icon('LogOut')}Đăng xuất</button></div></div>
  ${message ? `<div class="notice">${esc(message)}</div>` : ''}
  <section class="inventory">
  ${[

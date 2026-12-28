@@ -1,0 +1,102 @@
+.focused:has(#access) {
+  max-width: 470px;
+  margin-top: 3vh;
+  padding: 30px clamp(18px, 4vw, 40px);
+}
+.focused:has(#access) h1 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+}
+#access {
+  margin-bottom: 0;
+}
+#signIn,
+#newAdmin {
+  text-align: left;
+  font-weight: 600;
+}
+#access button.wide {
+  margin-top: 5px;
+}
+#login {
+  background: #222441;
+}
+#loginError {
+  color: #a63823;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 10px;
+  color: var(--sub);
+  font-size: 0.86rem;
+}
+.divider::before,
+.divider::after {
+  content: '';
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.passwordField {
+  position: relative;
+}
+.passwordField #password {
+  padding-right: 46px;
+}
+#reveal {
+  position: absolute;
+  right: 4px;
+  top: 9px;
+  width: 40px;
+  height: 42px;
+}
+.accountLayout {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 18px;
+}
+.accountLayout h2 {
+  justify-content: flex-start;
+}
+.accountRow {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.accountRow b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.accountRow small {
+  display: block;
+}
+.accountRow .actions {
+  gap: 6px;
+}
+.accountRow button {
+  padding: 10px;
+  font-size: 0.86rem;
+}
+#newAdmin small {
+  font-weight: 400;
+}
+#accountStatus {
+  color: #07664d;
+}
+@media (max-width: 780px) {
+  .accountLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .accountLayout .box {
+    padding: 16px;
+  }
+  .accountRow {
+    gap: 8px;
+  }
+  .accountLayout button {
+    font-size: 0.86rem;
+  }
+}

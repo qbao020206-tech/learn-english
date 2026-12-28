@@ -79,6 +79,11 @@ export async function getWords(ids) {
 }
 import {
   createElement,
+  Eye,
+  EyeOff,
+  Users,
+  ShieldCheck,
+  UserPlus,
   BookOpen,
   BriefcaseBusiness,
   Building2,
@@ -111,6 +116,11 @@ import {
   FileSpreadsheet,
 } from 'lucide'
 const icons = {
+  Eye,
+  EyeOff,
+  Users,
+  ShieldCheck,
+  UserPlus,
   BookOpen,
   BriefcaseBusiness,
   Building2,

@@ -8,8 +8,8 @@ test('Phân quyền Supabase trên PostgreSQL tạm với auth.uid giả lập',
   t.after(() => db.close())
   const admin = '10000000-0000-4000-8000-000000000000'
   const other = '20000000-0000-4000-8000-000000000000'
-  await db.exec(`create role anon; create role authenticated;
-    create schema auth; create table auth.users(id uuid primary key);
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key, email text, raw_app_meta_data jsonb);
     insert into auth.users values ('${admin}'),('${other}');
     create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('app.uid',true),'')::uuid $$;
@@ -28,6 +28,12 @@ test('Phân quyền Supabase trên PostgreSQL tạm với auth.uid giả lập',
   )
   await db.exec(
     readFileSync('supabase/migrations/20261228000300_import_title.sql', 'utf8'),
+  )
+  await db.exec(
+    readFileSync(
+      'supabase/migrations/20261228000400_admin_accounts.sql',
+      'utf8',
+    ),
   )
   const rows = async (sql) => (await db.query(sql)).rows
   const words = () => rows('select word from public.vocabulary')
@@ -143,4 +149,53 @@ test('Phân quyền Supabase trên PostgreSQL tạm với auth.uid giả lập',
   assert.deepEqual(await words(), [{ word: 'applicant' }])
   await add('New', [item])
   assert.equal((await words()).length, 2)
+  const list = () => rows('select * from public.managed_accounts()')
+  const toggle = (id, active) =>
+    rows(`select * from public.managed_accounts('${id}', ${active})`)
+  const denied = (err) => err.code === '42501'
+  await db.exec(`reset role;
+    update public.admin_users set is_super_admin = true;
+    update auth.users set email='admin@example.test',raw_app_meta_data='{"learn_english_admin":true,"learn_english_name":"Admin"}' where id='${other}';
+    set role anon`)
+  await assert.rejects(list(), denied)
+  await db.exec('set role authenticated')
+  await assert.rejects(list(), denied)
+  await assert.rejects(toggle(other, true), denied)
+  await db.exec('set role service_role')
+  await assert.rejects(toggle(admin, false), denied)
+  assert.deepEqual(await list(), [
+    {
+      id: other,
+      email: 'admin@example.test',
+      display_name: 'Admin',
+      enabled: false,
+    },
+  ])
+  assert.equal((await toggle(other, true))[0].enabled, true)
+  await db.exec(`set role authenticated;set app.uid='${other}'`)
+  assert.deepEqual(await rows('select * from public.admin_users'), [
+    { user_id: other, is_super_admin: false },
+  ])
+  await add('Granted', [item])
+  await assert.rejects(list(), denied)
+  await assert.rejects(toggle(other, false), denied)
+  await assert.rejects(
+    db.exec('update public.admin_users set is_super_admin=true'),
+    denied,
+  )
+  await db.exec('set role service_role')
+  assert.equal((await toggle(other, false))[0].enabled, false)
+  await db.exec('set role authenticated')
+  await assert.rejects(add('Revoked', [item]), denied)
+  await db.exec('set role service_role')
+  await toggle(other, true)
+  await db.exec(`reset role;delete from auth.users where id='${other}'`)
+  assert.deepEqual(await list(), [])
+  assert.deepEqual(await rows('select * from public.admin_users'), [
+    { user_id: admin, is_super_admin: true },
+  ])
+  assert.equal(
+    (await rows("select * from public.lessons where title='Granted'")).length,
+    1,
+  )
 })

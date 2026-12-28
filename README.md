@@ -26,9 +26,16 @@ Lượt luyện cho phản hồi ngay và đưa từ chưa nhớ trở lại m�
 
 Tiến độ, câu trả lời và lịch sử chỉ sống trong bộ nhớ của từng tab. F5, rời trang hoặc kết thúc phiên sẽ xóa chúng. Ứng dụng kiểm tra lại quyền khi chuyển lượt, trở lại tab và nộp bài. Câu của buổi đã khóa bị loại khỏi mẫu số. Việc khóa không thu hồi được bản sao người khác đã tải xuống.
 
+## Tài khoản quản trị
+
+1. Chủ trang dùng **Đăng nhập bằng GitHub** tại [trang quản trị](https://qbao020206-tech.github.io/learn-english/admin.html). Chọn **Quản lý tài khoản**.
+2. Xác minh đúng địa chỉ email của người nhận trước khi cấp quyền. Nhập tên, email riêng chưa sử dụng và mật khẩu riêng từ 12 ký tự, tối đa 72 byte. Bấm **Tạo và cấp quyền** và xác nhận. Tài khoản dùng được ngay, không có thư xác nhận. Chuyển mật khẩu qua kênh riêng an toàn.
+3. Admin dùng email và mật khẩu trên cùng trang. Admin quản lý nội dung, kể cả xuất dữ liệu và xóa buổi. Chỉ Super Admin có thể quản lý tài khoản. Học viên vẫn vào thẳng trang học.
+4. **Thu hồi quyền** chặn quyền quản trị ngay từ truy vấn tiếp theo. Người đó vẫn có thể xác thực nhưng không vào được khu vực quản trị. Dùng **Cấp lại quyền** để khôi phục. Nút thùng rác xóa vĩnh viễn tài khoản sau xác nhận, giữ nguyên nội dung học. Nếu mạng lỗi trong lúc tạo, bấm **Tải lại** để kiểm tra danh sách và trạng thái quyền trước khi thử lại.
+
 ## Nhập và sao lưu
 
-1. Đăng nhập bằng tài khoản GitHub đã được cấp quyền. Mở **Nhập Excel hoặc CSV** và chọn tệp XLSX nhiều tab hoặc CSV UTF-8 một buổi. Giới hạn 5 MB và 5.000 dòng dữ liệu mỗi tab. Dùng giá trị tĩnh, không nhập công thức.
+1. Đăng nhập bằng tài khoản quản trị được cấp quyền. Mở **Nhập Excel hoặc CSV** và chọn tệp XLSX nhiều tab hoặc CSV UTF-8 một buổi. Giới hạn 5 MB và 5.000 dòng dữ liệu mỗi tab. Dùng giá trị tĩnh, không nhập công thức.
 2. Hàng đầu gồm `word` và `meaning_vi`. Dùng dấu `|` để ngăn các nghĩa. Có thể bổ sung `item_code`, `pos`, `definition_en`, `example`, `ipa` và `aliases_en`. Xem hai tab mẫu trong [tài liệu yêu cầu](docs/Phuong_an_WEB_Learn_English.md).
 3. Kiểm tra lỗi, dòng trùng, cột nhận diện và chọn đích cho từng tab. Đổi **Tên buổi học** theo ý muốn. Nếu tên sheet trùng tên buổi, hãy kiểm tra kỹ đích cập nhật hoặc chọn **Tạo buổi mới** và đặt tên khác. Chọn **Đối chiếu**, xem nội dung thêm, sửa và loại bỏ rồi mới xác nhận. Mỗi lần lưu chỉ áp dụng cho một tab. Một tab lỗi không hoàn tác các tab đã lưu trước đó.
 4. Buổi mới được khóa. Dùng **Xem và sửa** để xem thẻ, sửa từ. Bấm **Mở buổi** để công khai. Chọn **Thứ tự** để đặt vị trí.
@@ -50,7 +57,7 @@ npm.cmd run smoke
 npm.cmd run integration
 ```
 
-- Bộ kiểm thử Node.js chạy nghiệp vụ, xử lý Excel, hai migration và phân quyền trên PGlite với `auth.uid()` giả lập.
+- Bộ kiểm thử Node.js chạy nghiệp vụ, xử lý Excel, Edge Function với API mô phỏng, các migration và phân quyền trên PGlite với `auth.uid()` giả lập.
 - Smoke dùng Chromium trên 4173. Bộ kiểm thử tích hợp dùng 4174 và API giả lập, bao gồm ngắt mạng, khóa giữa bài, đồng hồ và quản trị.
 - Các kiểm thử trên máy chưa xác minh OAuth hoặc chính sách đang chạy trên Supabase thật.
 
@@ -61,5 +68,9 @@ npm.cmd run integration
 Sau khi liên kết CLI với đúng project, kiểm tra lịch sử migration, xem trước bằng `npx.cmd supabase db push --remote --dry-run --skip-vault` rồi áp dụng bằng `npx.cmd supabase db push --remote --skip-vault`. Không reset dữ liệu từ xa.
 
 Đặt `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` loại `sb_publishable_…` trong `.env.local` và GitHub Actions repository variables. Không đưa khóa riêng, mật khẩu hoặc thông tin xác thực vào Vite. Tạo GitHub OAuth App với callback do Supabase cung cấp. Cấu hình provider GitHub trong Supabase Auth, Site URL là URL Pages, thêm redirect chính xác đến `admin.html` trên Pages và máy phát triển. Chỉ cấp quyền trong `public.admin_users` sau khi xác minh danh tính GitHub và UUID Supabase của chủ tài khoản.
+
+Bật Email và GitHub trong Supabase Auth. Đặt `is_super_admin` cho duy nhất chủ kho đã xác minh bằng kết nối cơ sở dữ liệu riêng. Chỉ chủ kho có phiên OAuth GitHub được gọi chức năng quản lý tài khoản. RPC `managed_accounts` chỉ dành cho vai trò máy chủ. Hàm kiểm tra dấu nhận diện do máy chủ đặt trong `app_metadata` và sử dụng `admin_users` làm nguồn quyền cho RLS.
+
+Triển khai bằng `npx.cmd supabase functions deploy manage-admins --remote --use-api` sau migration. Giữ kiểm tra JWT và xác minh nguồn trang trong `supabase/functions/manage-admins/handler.js` khi đổi tên miền. Biến dịch vụ do Supabase cấp cho Edge Function. Trình duyệt gửi thông tin đăng nhập trực tiếp đến Supabase Auth qua HTTPS và gửi yêu cầu tạo tài khoản đến Edge Function qua HTTPS. Không lưu mật khẩu vào Pages hoặc bảng dữ liệu nội dung.
 
 Workflow [Pages](.github/workflows/pages.yml) kiểm thử trước khi build với cấu hình thật, chỉ tải lên `dist` và chỉ triển khai nhánh `main`. Chọn nguồn GitHub Actions cho Pages. Sau khi triển khai, kiểm tra cả hai URL, truy vấn trực tiếp bằng khách và người đăng nhập thường, quyền quản trị, khóa buổi và hai phiên độc lập. Trạng thái triển khai hiện tại nằm trong [GitHub Actions](https://github.com/qbao020206-tech/learn-english/actions).

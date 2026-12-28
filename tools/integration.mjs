@@ -34,6 +34,8 @@ try {
   const requests = []
   let lessons = [],
     member = false,
+    owner = false,
+    accounts = [],
     offline = false
   const local = async (p) => {
     p.on('pageerror', (e) => errors.push(e.message))
@@ -58,8 +60,38 @@ try {
         })
       requests.push({ path, method, url: req.url(), body: req.postData() })
       if (offline) return json({ message: 'Offline' }, 400)
+      if (path === '/auth/v1/token') {
+        const { password } = req.postDataJSON()
+        if (password === 'incorrect')
+          return json(
+            { error_code: 'invalid_credentials', msg: 'invalid_credentials' },
+            400,
+          )
+        return json({
+          access_token: 'fake.session.only',
+          refresh_token: 'local',
+          user: { id: 'test' },
+          expires_in: 3600,
+          token_type: 'bearer',
+        })
+      }
+      if (path === '/functions/v1/manage-admins') {
+        if (!owner) return json({ code: 'owner' }, 403)
+        const body = req.postDataJSON()
+        if (body.action === 'list') return json({ accounts })
+        if (body.action === 'create')
+          accounts.push({
+            id: 'new',
+            email: body.email,
+            display_name: body.name,
+            enabled: true,
+          })
+        if (body.action === 'setAccess') accounts[0].enabled = body.enabled
+        if (body.action === 'delete') accounts = []
+        return json({ ok: true })
+      }
       if (path === 'admin_users')
-        return json(member ? [{ user_id: 'test' }] : [])
+        return json(member ? [{ user_id: 'test', is_super_admin: owner }] : [])
       if (path === 'lessons' && method === 'GET')
         return json(
           lessons.map(({ words, ...l }) => ({
@@ -219,19 +251,17 @@ try {
   await p.setViewportSize({ width: 375, height: 800 })
   await p.goto(url + 'admin.html')
   await p.locator('#login').waitFor()
-  await p.evaluate(() =>
-    localStorage.setItem(
-      'learn-admin',
-      JSON.stringify({
-        access_token: 'fake.session.only',
-        refresh_token: 'local',
-        user: { id: 'test' },
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-        token_type: 'bearer',
-      }),
-    ),
-  )
-  await p.reload()
+  await p.fill('#email', 'example@example.test')
+  await p.fill('#password', 'incorrect')
+  await p.click('#reveal')
+  assert.equal(await p.getAttribute('#password', 'type'), 'text')
+  await p.click('#reveal')
+  await p.click('#signIn button.wide')
+  await p.locator('#loginError:visible').waitFor()
+  assert.equal(await p.inputValue('#password'), '')
+  assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await p.fill('#password', 'mock password only')
+  await p.click('#signIn button.wide')
   await p.getByText(/chưa được cấp quyền/).waitFor()
   assert.equal(await p.locator('input').count(), 0)
   lessons = []
@@ -314,6 +344,34 @@ try {
   await p.click('#export')
   assert.equal((await downloaded).suggestedFilename(), 'learn-english.xlsx')
   assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+  assert.equal(await p.locator('#accounts').count(), 0)
+  owner = true
+  await p.reload()
+  await p.click('#accounts')
+  await p.getByText('Chưa có Admin khác.').waitFor()
+  await p.fill('#displayName', 'Thầy Nam <b>')
+  await p.fill('#email', 'nam@example.test')
+  await p.fill('#password', 'fake test password')
+  await p.click('#newAdmin button.wide')
+  await p.getByText('Thầy Nam <b>').waitFor()
+  assert.equal(await p.inputValue('#password'), '')
+  assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
+  if (existsSync('private')) {
+    await p.screenshot({ path: 'private/accounts.png', fullPage: true })
+  }
+  await p.click('#access0')
+  await p.getByText('Đã thu hồi', { exact: true }).waitFor()
+  await p.click('#access0')
+  await p.getByText('Đã cấp lại quyền quản trị.').waitFor()
+  await p.click('#remove0')
+  await p.getByText('Chưa có Admin khác.').waitFor()
+  await p.click('#home')
+  await p.locator('#export').waitFor()
+  assert.equal(accounts.length, 0)
+  assert.equal(lessons.length, 2)
+  console.log(
+    'OK: email login, denied access, owner, create, revoke, restore, remove Admin',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'OK: simulated API, guest, member, admin import ×2, toggle, preview, edit, diff, update, export',
