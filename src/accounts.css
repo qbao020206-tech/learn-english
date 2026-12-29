@@ -20,7 +20,8 @@
 #login {
   background: #222441;
 }
-#loginError {
+#loginError,
+#profileError {
   color: #a63823;
 }
 .divider {
@@ -41,10 +42,11 @@
 .passwordField {
   position: relative;
 }
-.passwordField #password {
+.passwordField input:is(#profilePassword, #password) {
   padding-right: 46px;
 }
-#reveal {
+#reveal,
+#profileReveal {
   position: absolute;
   right: 4px;
   top: 9px;
@@ -84,6 +86,87 @@
 }
 #accountStatus {
   color: #07664d;
+}
+.accountRow .accountLink,
+#ownerProfile {
+  flex: 1 1 215px;
+  min-width: 0;
+  gap: 8px;
+  text-align: left;
+  justify-content: space-between;
+  padding: 9px 5px;
+  color: inherit;
+  background: transparent;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+#ownerProfile {
+  width: 100%;
+  margin-top: 14px;
+  padding-block: 14px;
+}
+.accountLink .status {
+  flex-shrink: 0;
+}
+.accountLink svg {
+  color: var(--accent);
+  width: 16px;
+}
+.accountLink small {
+  font-weight: 400;
+}
+.accountRow .accountLink:hover,
+#ownerProfile:hover {
+  background: var(--tint);
+  filter: none;
+}
+.profileDialog {
+  width: min(480px, 94%);
+  max-height: 92dvh;
+}
+.profileDialog dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px;
+  background: #f5f6ff;
+  border-radius: 12px;
+  font-size: 0.86rem;
+}
+.profileDialog dt {
+  color: var(--sub);
+}
+.profileDialog dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.profileDialog label {
+  font-weight: 600;
+}
+.profileDialog .check {
+  cursor: pointer;
+  padding: 6px 0 10px;
+}
+.profileDialog .actions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.profileDialog input[readonly] {
+  background: #f8f8fc;
+}
+@media (max-width: 480px) {
+  .profileDialog {
+    padding: 18px;
+  }
+  .profileDialog dl {
+    font-size: 0.79rem;
+  }
+  .profileDialog .actions button {
+    padding-inline: 12px;
+  }
+  .accountRow .actions {
+    margin-left: auto;
+  }
 }
 @media (max-width: 780px) {
   .accountLayout {

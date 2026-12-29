@@ -33,6 +33,14 @@ Tiến độ, câu trả lời và lịch sử chỉ sống trong bộ nhớ c�
 3. Admin dùng email và mật khẩu trên cùng trang. Admin quản lý nội dung, kể cả xuất dữ liệu và xóa buổi. Chỉ Super Admin có thể quản lý tài khoản. Học viên vẫn vào thẳng trang học.
 4. **Thu hồi quyền** chặn quyền quản trị ngay từ truy vấn tiếp theo. Người đó vẫn có thể xác thực nhưng không vào được khu vực quản trị. Dùng **Cấp lại quyền** để khôi phục. Nút thùng rác xóa vĩnh viễn tài khoản sau xác nhận, giữ nguyên nội dung học. Nếu mạng lỗi trong lúc tạo, bấm **Tải lại** để kiểm tra danh sách và trạng thái quyền trước khi thử lại.
 
+### Xem và sửa thông tin tài khoản
+
+Trong **Quản lý tài khoản**, bấm tên, email hoặc biểu tượng bút chì của Admin. Cửa sổ hiển thị quyền hiện tại, ngày tạo và lần đăng nhập gần nhất theo giờ trên thiết bị. Sửa tên hoặc email rồi chọn **Lưu thay đổi**. Hãy xác minh địa chỉ email mới với người nhận trước khi xác nhận vì thay đổi có hiệu lực ngay mà không gửi thư xác nhận.
+
+Để thay mật khẩu, chọn **Đặt mật khẩu mới** và nhập hai lần. Hệ thống không hiển thị mật khẩu cũ. Bỏ chọn để giữ mật khẩu hiện tại. Sửa thông tin vẫn giữ nguyên trạng thái quyền. Nếu dữ liệu đã thay đổi, đóng cửa sổ và mở lại tài khoản để lấy thông tin mới nhất.
+
+Chọn **Bạn · GitHub** để xem thông tin chủ trang và mở liên kết chỉnh sửa hồ sơ trên GitHub.
+
 ## Nhập và sao lưu
 
 1. Đăng nhập bằng tài khoản quản trị được cấp quyền. Mở **Nhập Excel hoặc CSV** và chọn tệp XLSX nhiều tab hoặc CSV UTF-8 một buổi. Giới hạn 5 MB và 5.000 dòng dữ liệu mỗi tab. Dùng giá trị tĩnh, không nhập công thức.

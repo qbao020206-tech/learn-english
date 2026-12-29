@@ -78,7 +78,28 @@ try {
       if (path === '/functions/v1/manage-admins') {
         if (!owner) return json({ code: 'owner' }, 403)
         const body = req.postDataJSON()
-        if (body.action === 'list') return json({ accounts })
+        if (body.action === 'list')
+          return json({
+            accounts,
+            owner: { display_name: 'Owner', email: 'owner@example.test' },
+          })
+        if (body.action === 'details')
+          return json({
+            account: {
+              ...accounts[0],
+              updated_at: 'stamp',
+              created_at: '2026-12-28T01:00:00Z',
+              last_sign_in_at: null,
+            },
+          })
+        if (body.action === 'update') {
+          if (body.email === 'used@example.test')
+            return json({ code: 'duplicate' }, 422)
+          if (body.id !== 'new' || body.updated_at !== 'stamp')
+            return json({ code: 'account' }, 409)
+          accounts[0].email = body.email
+          accounts[0].display_name = body.name
+        }
         if (body.action === 'create')
           accounts.push({
             id: 'new',
@@ -361,6 +382,56 @@ try {
   }
   await p.click('#access0')
   await p.getByText('Đã thu hồi', { exact: true }).waitFor()
+  await p.click('#ownerProfile')
+  assert.equal(await p.locator('#profileEmail').isEditable(), false)
+  assert.equal(await p.locator('#saveProfile').count(), 0)
+  await p.click('#closeProfile')
+  await p.getByText('Thầy Nam <b>').click()
+  await p.getByText('Chưa đăng nhập').waitFor()
+  assert.equal(await p.inputValue('#profileEmail'), 'nam@example.test')
+  assert.equal(await p.inputValue('#profileName'), 'Thầy Nam <b>')
+  await p.fill('#profileName', 'Canceled')
+  await p.keyboard.press('Escape')
+  await p.click('#profile0')
+  assert.equal(await p.inputValue('#profileName'), 'Thầy Nam <b>')
+  await p.fill('#profileName', 'Cô Lan')
+  await p.fill('#profileEmail', 'used@example.test')
+  await p.click('#saveProfile')
+  await p.getByText(/Email đã có tài khoản/).waitFor()
+  await p.fill('#profileEmail', 'lan@example.test')
+  await p.click('#saveProfile')
+  await p.getByText('Đã cập nhật tài khoản Cô Lan.').waitFor()
+  const edits = () =>
+    requests.filter(
+      (r) =>
+        r.path === '/functions/v1/manage-admins' &&
+        JSON.parse(r.body).action === 'update',
+    )
+  assert.ok(!('password' in JSON.parse(edits().at(-1).body)))
+  assert.equal(accounts[0].enabled, false)
+  await p.getByText('lan@example.test', { exact: true }).click()
+  await p.check('#resetPassword')
+  await p.fill('#profilePassword', 'test value only')
+  await p.fill('#repeatPassword', 'mismatch value')
+  await p.click('#saveProfile')
+  await p.getByText('Hai mật khẩu chưa khớp.').waitFor()
+  assert.ok(
+    await p.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth),
+  )
+  if (existsSync('private')) {
+    await p.screenshot({ path: 'private/profile-mobile.png' })
+    await p.setViewportSize({ width: 1366, height: 850 })
+    await p.screenshot({ path: 'private/profile-desktop.png' })
+  }
+  await p.fill('#repeatPassword', 'test value only')
+  await p.click('#saveProfile')
+  await p.locator('dialog').waitFor({ state: 'detached' })
+  assert.equal(edits().length, 3)
+  assert.equal(JSON.parse(edits().at(-1).body).password, 'test value only')
+  assert.equal(accounts[0].enabled, false)
+  await p.click('#profile0')
+  assert.equal(await p.inputValue('#profilePassword'), '')
+  await p.click('#closeProfile')
   await p.click('#access0')
   await p.getByText('Đã cấp lại quyền quản trị.').waitFor()
   await p.click('#remove0')

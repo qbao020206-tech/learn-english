@@ -9,9 +9,8 @@ function credentials(create) {
   </div>`
 }
 
-function bindPassword() {
-  const input = $('#password')
-  $('#reveal').onclick = (event) => {
+function bindPassword(input = $('#password'), toggle = $('#reveal')) {
+  toggle.onclick = (event) => {
     const show = input.type === 'password'
     input.type = show ? 'text' : 'password'
     event.currentTarget.innerHTML = icon(show ? 'EyeOff' : 'Eye')
@@ -64,6 +63,7 @@ async function call(body) {
     invalid: 'Kiểm tra tên, email và mật khẩu từ 12 ký tự, tối đa 72 byte.',
     duplicate: 'Email đã có tài khoản. Hãy dùng email khác.',
     create: 'Chưa tạo được tài khoản. Kiểm tra email và độ mạnh mật khẩu.',
+    update: 'Chưa lưu được thay đổi. Hãy kiểm tra email và mật khẩu mới.',
     check_grant:
       'Tài khoản đã tạo. Hãy tải lại danh sách và kiểm tra quyền Admin.',
     account:
@@ -74,6 +74,128 @@ async function call(body) {
     messages[result?.code] ||
       'Không thể xác nhận thao tác. Hãy tải lại danh sách và kiểm tra kết nối.',
   )
+}
+
+function openProfile(account, refresh, owner = false) {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'profileDialog'
+  dialog.setAttribute('aria-labelledby', 'profileTitle')
+  const date = (value, fallback) =>
+    value
+      ? new Date(value).toLocaleString('vi-VN', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        })
+      : fallback
+  const active = owner || account.enabled
+  dialog.innerHTML = `<form method="post">
+    <div class="row">
+      <span class="symbol">${icon(owner ? 'ShieldCheck' : 'Users')}</span>
+      <span class="status ${active ? 'open' : ''}">${owner ? 'Super Admin · GitHub' : active ? 'Admin · Đang hoạt động' : 'Admin · Đã thu hồi quyền'}</span>
+    </div>
+    <h2 id="profileTitle">Thông tin tài khoản</h2>
+    <dl><div><dt>Ngày tạo</dt><dd>${date(account.created_at, 'Chưa có dữ liệu')}</dd></div>
+    <div><dt>Đăng nhập gần nhất</dt><dd>${date(account.last_sign_in_at, 'Chưa đăng nhập')}</dd></div></dl>
+    <label>Tên hiển thị<input id="profileName" maxlength="80" required value="${esc(account.display_name)}" ${owner ? 'readonly' : ''}></label>
+    <label>Email<input id="profileEmail" type="email" maxlength="254" autocomplete="off" required value="${esc(account.email)}" ${owner ? 'readonly' : ''}></label>
+    ${
+      owner
+        ? `<p>Tài khoản chủ trang đăng nhập bằng GitHub. Bạn có thể chỉnh sửa hồ sơ trên GitHub.</p>`
+        : `<label class="check"><input type="checkbox" id="resetPassword">Đặt mật khẩu mới</label>
+      <div id="newPasswordFields" hidden>
+        <label for="profilePassword">Mật khẩu mới</label>
+        <div class="passwordField">
+          <input type="password" id="profilePassword" autocomplete="new-password" minlength="12" placeholder="Ít nhất 12 ký tự" disabled>
+          <button type="button" id="profileReveal" class="text" aria-label="Hiện mật khẩu">${icon('Eye')}</button>
+        </div>
+        <label>Nhập lại mật khẩu mới<input id="repeatPassword" type="password" autocomplete="new-password" disabled></label>
+      </div>`
+    }
+    <p id="profileError" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="alt" id="closeProfile">${owner ? 'Đóng' : 'Hủy'}</button>
+      ${owner ? '<a href="https://github.com/settings/profile" target="_blank" rel="noopener">Sửa trên GitHub ↗</a>' : '<button id="saveProfile">Lưu thay đổi</button>'}
+    </div>
+  </form>`
+  app.append(dialog)
+  dialog.onclose = () => dialog.remove()
+  $('#closeProfile').onclick = () => dialog.close()
+  dialog.showModal()
+  if (owner) return
+  const form = dialog.querySelector('form')
+  const password = $('#profilePassword')
+  const repeat = $('#repeatPassword')
+  const reset = $('#resetPassword')
+  const reveal = $('#profileReveal')
+  const error = $('#profileError')
+  bindPassword(password, reveal)
+  reset.onchange = () => {
+    $('#newPasswordFields').hidden = !reset.checked
+    for (const field of [password, repeat]) {
+      field.disabled = !reset.checked
+      field.required = reset.checked
+      field.value = ''
+    }
+    if (password.type === 'text') reveal.click()
+    if (reset.checked) password.focus()
+    error.hidden = true
+  }
+  form.onsubmit = async (event) => {
+    event.preventDefault()
+    if (form.inert) return
+    error.hidden = true
+    const name = $('#profileName').value.trim()
+    const email = $('#profileEmail').value.trim().toLowerCase()
+    const emailChanged = email !== account.email
+    try {
+      if (!name) throw Error('Hãy nhập tên hiển thị.')
+      if (reset.checked) {
+        if (
+          password.value.trim().length < 12 ||
+          new TextEncoder().encode(password.value).length > 72
+        )
+          throw Error('Mật khẩu mới cần từ 12 ký tự, tối đa 72 byte.')
+        if (password.value !== repeat.value)
+          throw Error('Hai mật khẩu chưa khớp.')
+      }
+      if (!emailChanged && !reset.checked && name === account.display_name) {
+        dialog.close()
+        return
+      }
+      if (
+        emailChanged &&
+        !confirm(
+          'Đổi email đăng nhập từ ' +
+            account.email +
+            ' sang ' +
+            email +
+            '? Hãy xác minh địa chỉ với người nhận. Hệ thống không gửi thư xác nhận.',
+        )
+      )
+        return
+      if (reset.checked && !confirm('Đặt mật khẩu mới cho ' + email + '?'))
+        return
+      form.inert = true
+      dialog.oncancel = (e) => e.preventDefault()
+      await call({
+        action: 'update',
+        id: account.id,
+        updated_at: account.updated_at,
+        name,
+        email,
+        ...(reset.checked ? { password: password.value } : {}),
+      })
+      dialog.close()
+      await refresh('Đã cập nhật tài khoản ' + name + '.')
+    } catch (e) {
+      error.textContent = e.message
+      error.hidden = false
+      error.scrollIntoView({ block: 'nearest' })
+    } finally {
+      form.inert = false
+      dialog.oncancel = null
+    }
+  }
 }
 
 export async function showAccounts({ nav, actions, on }) {
@@ -91,7 +213,7 @@ export async function showAccounts({ nav, actions, on }) {
     <section class="box"><div class="row"><h2>${icon('Users')}Danh sách tài khoản</h2>
     <button class="text" id="refresh">${icon('RotateCcw')}Tải lại</button></div>
     <p id="accountStatus" role="status" hidden></p>
-    <div class="row accountRow"><b>${icon('ShieldCheck')} Bạn · GitHub</b><span class="status open">Super Admin</span></div>
+    <button class="accountLink accountRow" id="ownerProfile" hidden><b>${icon('ShieldCheck')} Bạn · GitHub</b><span class="status open">Super Admin</span></button>
     <div id="directory"></div></section></div>`
   actions()
   bindPassword()
@@ -102,8 +224,15 @@ export async function showAccounts({ nav, actions, on }) {
     status.hidden = !message
     status.textContent = message
     let accounts
+    const self = $('#ownerProfile')
+    self.hidden = true
     try {
-      accounts = (await call({ action: 'list' })).accounts
+      const result = await call({ action: 'list' })
+      accounts = result.accounts
+      if (result.owner) {
+        self.hidden = false
+        self.onclick = () => openProfile(result.owner, refresh, true)
+      }
     } catch (e) {
       directory.textContent = e.message
       return
@@ -112,14 +241,31 @@ export async function showAccounts({ nav, actions, on }) {
       accounts
         .map(
           (a, i) => `<article class="row accountRow">
-      <div><b>${esc(a.display_name)}</b><small>${esc(a.email)}</small></div>
+      <button class="accountLink" id="profile${i}" aria-label="Xem và sửa ${esc(a.display_name)}">
+      <span><b>${esc(a.display_name)} ${icon('Pencil')}</b><small>${esc(a.email)}</small></span>
       <span class="status ${a.enabled ? 'open' : ''}">${a.enabled ? 'Admin' : 'Đã thu hồi'}</span>
+      </button>
       <div class="actions"><button class="alt" id="access${i}">${a.enabled ? 'Thu hồi quyền' : 'Cấp lại quyền'}</button>
       <button class="smallBtn danger" id="remove${i}" aria-label="Xóa tài khoản ${esc(a.email)}">${icon('Trash2')}</button></div>
       </article>`,
         )
         .join('') || '<p>Chưa có Admin khác.</p>'
     accounts.forEach((a, i) => {
+      const profile = $('#profile' + i)
+      profile.onclick = async () => {
+        if (app.inert) return
+        app.inert = true
+        try {
+          const { account } = await call({ action: 'details', id: a.id })
+          app.inert = false
+          if (profile.isConnected) openProfile(account, refresh)
+        } catch (e) {
+          status.textContent = e.message
+          status.hidden = false
+        } finally {
+          app.inert = false
+        }
+      }
       on($('#access' + i), async () => {
         const label = a.enabled ? 'Thu hồi quyền' : 'Cấp lại quyền'
         if (!confirm(label + ' quản trị cho ' + a.email + '?')) return
