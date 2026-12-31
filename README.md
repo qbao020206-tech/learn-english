@@ -26,6 +26,10 @@ Lượt luyện cho phản hồi ngay và đưa từ chưa nhớ trở lại m�
 
 Tiến độ, câu trả lời và lịch sử chỉ sống trong bộ nhớ của từng tab. F5, rời trang hoặc kết thúc phiên sẽ xóa chúng. Ứng dụng kiểm tra lại quyền khi chuyển lượt, trở lại tab và nộp bài. Câu của buổi đã khóa bị loại khỏi mẫu số. Việc khóa không thu hồi được bản sao người khác đã tải xuống.
 
+### Luyện viết dưới thẻ ghi nhớ
+
+Chạm vào hàng gạch dưới trong **Luyện viết** và gõ lại từ. Mỗi gạch dành cho một chữ hoặc chữ số. Có thể bỏ qua khoảng trắng và dấu câu. Chữ sai có gạch đứt màu đỏ. Khi gõ đủ, ô tự xóa sau 0,65 giây để bạn viết tiếp trên cùng thẻ. Có thể gõ ngay lượt mới mà không cần chờ. Luyện viết không tính điểm, không lưu nội dung và không tự chuyển thẻ.
+
 ## Tài khoản quản trị
 
 1. Chủ trang dùng **Đăng nhập bằng GitHub** tại [trang quản trị](https://qbao020206-tech.github.io/learn-english/admin.html). Chọn **Quản lý tài khoản**.

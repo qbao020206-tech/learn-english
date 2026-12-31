@@ -181,6 +181,8 @@ try {
     id: 'test' + i,
   }))
   big.words.push({ ...big.words[0], id: 'duplicate' })
+  big.words[1].word = "don't give up"
+  big.words[2].word = 'internationalization'
   lessons = [big, structuredClone(data[1])]
   await a.reload()
   await a.locator('.tile').first().click()
@@ -193,7 +195,28 @@ try {
   await a.fill('#size', '3')
   await a.click('#start')
   await a.getByText(/1 \/ 3$/).waitFor()
+  const beforeWriting = requests.length
+  await a.locator('#writing').waitFor()
+  assert.ok(await a.evaluate(() => document.activeElement.id === 'writing'))
+  await a.keyboard.type('word-0')
+  await a.getByText('Chính xác!', { exact: true }).waitFor()
+  await a.click('#flip')
+  await a.click('#easy')
+  await a.fill('#writing', 'dontgiveup')
+  await a.getByText('Chính xác!', { exact: true }).waitFor()
+  await a.waitForFunction(() => document.querySelector('#writing').value === '')
+  await a.fill('#writing', "don't give up")
+  await a.getByText('Chính xác!', { exact: true }).waitFor()
+  await a.click('#flip')
+  await a.click('#easy')
+  await a.setViewportSize({ width: 320, height: 700 })
+  await a.fill('#writing', 'internat')
+  assert.equal(await a.locator('.writingSlot').count(), 20)
+  assert.ok(await a.evaluate(() => document.body.scrollWidth <= innerWidth))
+  assert.equal(requests.length, beforeWriting)
+  await a.setViewportSize({ width: 1280, height: 800 })
   await a.click('#end')
+  assert.equal(await a.locator('#writing').count(), 0)
   await a.click('#all')
   await a.getByText('2 buổi · 58 từ').waitFor()
   assert.equal(await a.inputValue('#size'), '58')

@@ -870,6 +870,86 @@ aside h2 svg,
 .flash #meaning h2 {
   color: #087563;
 }
+.writing {
+  text-align: center;
+  border-color: #dcd6fc;
+  padding-block: 16px;
+  box-shadow: 0 5px 18px #39259109;
+}
+.writing h2 {
+  font-size: 1.04rem;
+}
+.writing .row small {
+  background: var(--tint);
+  color: #5041b6;
+  border-radius: 20px;
+  padding: 3px 11px;
+  font-weight: 600;
+}
+.writingField {
+  display: block;
+  position: relative;
+  cursor: text;
+  container-type: inline-size;
+  padding-block: 8px 12px;
+}
+.writingField #writing {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  z-index: 1;
+  cursor: text;
+  font-size: 16px;
+}
+.writingLine,
+.writingLine > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.24em;
+}
+.writingLine {
+  color: #342879;
+  user-select: none;
+  column-gap: 0.76em;
+  font-size: clamp(1.14rem, 5.8cqi, 1.85rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.writingSlot {
+  width: 1.34em;
+  height: 1.54em;
+  border-bottom: 3px solid #bcb6e1;
+  border-radius: 7px 7px 2px 2px;
+}
+.writing:focus-within {
+  border-color: #a99af8;
+}
+.writingField:focus-within .current {
+  background: #f3f1ff;
+  border-color: var(--accent);
+}
+.writingSlot:not(:empty),
+.writing[data-result='correct'] #writingHint {
+  color: #087563;
+  border-color: currentColor;
+}
+.writingSlot.mistake,
+.writing[data-result='wrong'] #writingHint {
+  color: #be354a;
+  border-color: currentColor;
+}
+.writingSlot.mistake {
+  background: #fff0f2;
+  border-bottom-style: dashed;
+}
+.writing[data-result='correct'] {
+  background: #f3fffa;
+  border-color: #a1dfcb;
+}
 #meaning i {
   color: #4d4e68;
 }

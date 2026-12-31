@@ -1,5 +1,6 @@
 import { app, catalog, getWords, esc, icon, $, cardBody, db } from './shared.js'
 import { merge, generate, modes, correct, question, shuffle } from './logic.js'
+import { addWritingPractice } from './writing.js'
 
 const synth = window.speechSynthesis
 const voice = () =>
@@ -18,7 +19,8 @@ let lessons,
   notice,
   settings,
   busy
-let epoch = 0,
+let stopWriting,
+  epoch = 0,
   timer
 const count = (l) => l.vocabulary?.[0]?.count || 0
 const allWords = () => merge([...cache.values()].flat())
@@ -36,6 +38,8 @@ const alertBox = () =>
 const back = () =>
   `<button class="text" id="back">${icon('ChevronLeft')}Chọn buổi</button>`
 function display(html) {
+  stopWriting?.()
+  stopWriting = undefined
   synth?.cancel()
   clearInterval(timer)
   app.innerHTML = html
@@ -535,6 +539,8 @@ function render() {
   const action = last ? (r.quiz ? 'Nộp bài' : 'Hoàn tất') : 'Tiếp theo'
   display(`<div class="focused">${head}<form autocomplete="off" class="box card ${cards ? 'flash' : ''}"><div class="tag">${icon(cards ? 'Layers' : listen ? 'Headphones' : 'NotebookPen')} ${modes[q.type]}</div>
  ${r.feedback ? `${feedback(page)}<button id="next">${action}</button>` : `${body}${cards ? '' : `<div class="actions"><button id="next">${r.quiz ? action : 'Kiểm tra đáp án'}</button></div>`}`}</form></div>`)
+  if (cards && !r.feedback && !r.quiz)
+    stopWriting = addWritingPractice($('.flash'), w.word)
   tick()
   bind('voice', () => speak(q, 1))
   bind('slow', () => speak(q, 0.7))
@@ -673,6 +679,8 @@ window.addEventListener('pageshow', (event) => {
 })
 window.addEventListener('pagehide', () => {
   ++epoch
+  stopWriting?.()
+  stopWriting = undefined
   clearInterval(timer)
   synth?.cancel()
   app.replaceChildren()
